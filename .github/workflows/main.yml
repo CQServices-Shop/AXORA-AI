@@ -1,0 +1,52 @@
+name: AXORA AI - Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Recuperer le projet
+        uses: actions/checkout@v4
+
+      - name: Installer Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Installer Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Trouver le projet Android
+        id: project
+        run: |
+          echo "Fichiers disponibles :"
+          find . -maxdepth 5 -type f
+          ROOT=$(find . -name settings.gradle.kts -not -path '*/.gradle/*' -printf '%h\n' | head -n 1)
+          if [ -z "$ROOT" ]; then
+            echo "ERREUR : settings.gradle.kts introuvable"
+            exit 1
+          fi
+          echo "root=$ROOT" >> "$GITHUB_OUTPUT"
+
+      - name: Compiler AXORA
+        working-directory: ${{ steps.project.outputs.root }}
+        run: gradle --no-daemon assembleDebug
+
+      - name: Recuperer APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AXORA-AI-APK
+          path: ${{ steps.project.outputs.root }}/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
